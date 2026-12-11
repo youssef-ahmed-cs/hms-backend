@@ -1,0 +1,28 @@
+### GET request to example server
+GET http://127.0.0.1:8000/api/v1/users
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+### GET request to example server
+GET http://127.0.0.1:8000/api/v1/audit-logs
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+### GET request to example server
+POST http://127.0.0.1:8000/api/v1/support/conversations/5/reply
+Accept: application/json
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "message": "Thanks for reaching out. We are checking this now.",
+  "subject": "Re: Invoice question"
+}
+
+###
+POST http://127.0.0.1:8000/api/v1/webhooks/stripe
+
