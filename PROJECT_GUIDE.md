@@ -26,6 +26,7 @@ The project also contains additional domain code for reviews, chat, media, socia
 - **Registration OTPs:** stored as hashes in the configured cache store; `.env.example` uses Redis.
 - **Authorization:** Role checks using Spatie Laravel Permission and the project's `role` middleware.
 - **Payments:** Stripe and PayPal packages are included. Gateway credentials and webhooks must be configured before using real payment flows.
+- **Avatar storage:** user profile photos are uploaded to Hack Club CDN; the API key is read from `HACKCLUB_CDN_API_KEY`.
 - **Frontend assets:** Vite, Tailwind CSS, and Blade assets. These are separate from running the JSON API.
 - **Tests:** PHPUnit via Laravel's `php artisan test`.
 
@@ -189,9 +190,21 @@ The test configuration uses SQLite in memory, so a separate test database is not
 - `.env.example` is a template; keep real secrets in an untracked `.env` or your deployment secret manager.
 - Configure mail credentials if you need verification or support emails. The example uses the `log` mailer for development.
 - Configure Stripe/PayPal credentials and webhook secrets before enabling payment processing.
+- Set `HACKCLUB_CDN_API_KEY` in `.env` to enable avatar uploads through Hack Club CDN. Create the key at [Hack Club CDN API Keys](https://cdn.hackclub.com/api_keys); never commit it. The API stores only the returned CDN URL in the user's avatar field.
 - `APP_DEBUG` should be disabled in production, and seeded demo accounts should not be used there.
 - Configure `APP_URL`, frontend/CORS origins, Sanctum stateful domains, database, cache, sessions, and queue settings for the deployment environment.
 - Run `php artisan route:list --path=api` and review `routes/api.php` and module providers before relying on any particular endpoint in a deployment.
+
+To upload an avatar, authenticate and send a multipart request to `POST /api/v1/auth/update-avatar` with the image in the `avatar` field. Admin user updates also accept an `image` file at `PUT /api/v1/users/{user}`.
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/update-avatar \
+  -H "Authorization: Bearer <sanctum-token>" \
+  -H "Accept: application/json" \
+  -F "avatar=@photo.jpg"
+```
+
+The backend sends the image to Hack Club CDN using the server-side `HACKCLUB_CDN_API_KEY` and saves the returned CDN URL on the user profile. The key must never be sent by the frontend.
 
 ## Source of truth
 

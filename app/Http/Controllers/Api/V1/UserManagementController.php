@@ -1,12 +1,14 @@
 <?php
+
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\HackClubCdnService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpFoundation\Response;
 
 class UserManagementController extends Controller
@@ -21,9 +23,11 @@ class UserManagementController extends Controller
             // optional pagination
             $perPage = $request->input('per_page', 25);
             $users = $query->paginate($perPage);
+
             return response()->json($users);
         } catch (\Exception $e) {
             Log::error('UserManagementController index error: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json(['error' => 'Failed to retrieve users'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -40,9 +44,11 @@ class UserManagementController extends Controller
         try {
             $user = User::findOrFail($id);
             $user->syncRoles($request->input('roles'));
+
             return response()->json(['message' => 'Roles updated']);
         } catch (\Exception $e) {
             Log::error('UserManagementController updateRoles error: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json(['error' => 'Failed to update roles'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -59,9 +65,11 @@ class UserManagementController extends Controller
         try {
             $user = User::findOrFail($id);
             $user->syncPermissions($request->input('permissions'));
+
             return response()->json(['message' => 'Permissions updated']);
         } catch (\Exception $e) {
             Log::error('UserManagementController updatePermissions error: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json(['error' => 'Failed to update permissions'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -72,6 +80,7 @@ class UserManagementController extends Controller
     public function getRoles()
     {
         $roles = Role::all();
+
         return response()->json($roles);
     }
 
@@ -81,6 +90,7 @@ class UserManagementController extends Controller
     public function getPermissions()
     {
         $perms = Permission::all();
+
         return response()->json($perms);
     }
 
@@ -103,9 +113,11 @@ class UserManagementController extends Controller
                 'password' => bcrypt($request->input('password')),
             ]);
             $user->syncRoles($request->input('roles'));
+
             return response()->json(['message' => 'User created', 'user' => $user]);
         } catch (\Exception $e) {
             Log::error('UserManagementController store error: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json(['error' => 'Failed to create user'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -120,21 +132,28 @@ class UserManagementController extends Controller
             'email' => 'sometimes|email|unique:users,email,'.$id,
             'roles' => 'sometimes|array',
             'roles.*' => 'string|exists:roles,name',
+            'image' => 'sometimes|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
         try {
             $user = User::findOrFail($id);
-            if ($request->has('name')) $user->name = $request->input('name');
-            if ($request->has('email')) $user->email = $request->input('email');
-            $user->save();
-            if ($request->hasFile('image')) {
-                $this->updateMedia($user, $request->file('image'), 'avatars');
+            if ($request->has('name')) {
+                $user->name = $request->input('name');
             }
+            if ($request->has('email')) {
+                $user->email = $request->input('email');
+            }
+            if ($request->hasFile('image')) {
+                $user->avatar = app(HackClubCdnService::class)->upload($request->file('image'));
+            }
+            $user->save();
             if ($request->has('roles')) {
                 $user->syncRoles($request->input('roles'));
             }
+
             return response()->json(['message' => 'User updated', 'user' => $user]);
         } catch (\Exception $e) {
             Log::error('UserManagementController updateUser error: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json(['error' => 'Failed to update user'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
@@ -148,9 +167,11 @@ class UserManagementController extends Controller
             $user = User::findOrFail($id);
             $user->syncRoles([]);
             $user->delete();
+
             return response()->json(['message' => 'User deleted']);
         } catch (\Exception $e) {
             Log::error('UserManagementController destroy error: '.$e->getMessage(), ['exception' => $e]);
+
             return response()->json(['error' => 'Failed to delete user'], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }

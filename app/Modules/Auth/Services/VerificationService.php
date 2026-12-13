@@ -277,10 +277,11 @@ class VerificationService
     protected function verifyCachedOtp(Model $verifiable, string $purpose, string $code): bool
     {
         $key = $this->cacheKey($verifiable, $purpose);
+
         return $this->withCacheLock($key, function () use ($key, $verifiable, $purpose, $code): bool {
             $state = $this->cache()->get($key);
 
-            if (!is_array($state)) {
+            if (! is_array($state)) {
                 return false;
             }
 
@@ -291,7 +292,7 @@ class VerificationService
                 throw new RuntimeException('The verification code has expired. Please request a new one.');
             }
 
-            if (!Hash::check($code, $state['code_hash'])) {
+            if (! Hash::check($code, $state['code_hash'])) {
                 $state['attempts']++;
                 $maxAttempts = (int) config('verification.otp.max_attempts', 5);
 
@@ -390,7 +391,7 @@ class VerificationService
 
     protected function withCacheLock(string $key, callable $callback): mixed
     {
-        return $this->cache()->lock($key . ':lock', 10)->block(5, $callback);
+        return $this->cache()->lock($key.':lock', 10)->block(5, $callback);
     }
 
     protected function deliverCachedOtp(
@@ -430,7 +431,7 @@ class VerificationService
             throw new RuntimeException("You are temporarily blocked from requesting verifications. Try again in {$minutes} minute(s).");
         }
 
-        if (!empty($state['blocked_until'])) {
+        if (! empty($state['blocked_until'])) {
             $state['blocked_until'] = null;
             $state['request_count'] = 0;
             $this->cache()->put($key, $state, $this->cacheStateExpiry($state));

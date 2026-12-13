@@ -22,6 +22,11 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+    'hackclub_cdn' => [
+        'api_key' => env('HACKCLUB_CDN_API_KEY'),
+        'upload_url' => env('HACKCLUB_CDN_UPLOAD_URL', 'https://cdn.hackclub.com/api/v4/upload'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

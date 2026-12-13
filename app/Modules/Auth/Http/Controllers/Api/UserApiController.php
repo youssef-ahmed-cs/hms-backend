@@ -6,50 +6,51 @@ namespace App\Modules\Auth\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
-use App\Models\User;
+use App\Services\HackClubCdnService;
 use App\Services\UserService;
-use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class UserApiController extends Controller
 {
     public function __construct(
-        private readonly UserService $userService
-    ) {
-    }
+        private readonly UserService $userService,
+        private readonly HackClubCdnService $cdn
+    ) {}
 
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
         return response()->json([
             'success' => true,
             'message' => 'User details fetched successfully',
-            'data'    => new UserResource($user),
+            'data' => new UserResource($user),
         ]);
     }
 
     public function updateProfile(Request $request): JsonResponse
     {
         $validatedData = $request->validate([
-            'name'     => 'nullable|string|max:100',
-            'phone'    => 'nullable|string|max:20',
-            'address'  => 'nullable|string|max:255',
+            'name' => 'nullable|string|max:100',
+            'phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string|max:255',
             'password' => 'nullable|string|min:6|confirmed',
         ]);
 
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
-        if (!empty($validatedData['password'])) {
+        if (! empty($validatedData['password'])) {
             $validatedData['password'] = Hash::make($validatedData['password']);
         } else {
             unset($validatedData['password']);
@@ -60,7 +61,7 @@ class UserApiController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Profile updated successfully',
-            'data'    => new UserResource($user->fresh()),
+            'data' => new UserResource($user->fresh()),
         ]);
     }
 
@@ -68,15 +69,15 @@ class UserApiController extends Controller
     {
         $request->validate([
             'current_password' => 'required|string',
-            'password'         => 'required|string|min:6|confirmed',
+            'password' => 'required|string|min:6|confirmed',
         ]);
 
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
-        if (!Hash::check($request->input('current_password'), $user->password)) {
+        if (! Hash::check($request->input('current_password'), $user->password)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Current password does not match.',
@@ -98,20 +99,27 @@ class UserApiController extends Controller
         ]);
 
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Unauthenticated'], 401);
         }
 
-        if ($request->hasFile('avatar')) {
-            // Use existing media handler if available
-            $path = $request->file('avatar')->store('avatars', 'public');
-            $user->update(['avatar' => $path]);
+        try {
+            $avatarUrl = $this->cdn->upload($request->file('avatar'));
+        } catch (RuntimeException $exception) {
+            Log::error('Avatar upload failed.', ['exception' => $exception]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to upload avatar right now.',
+            ], 502);
         }
+
+        $user->update(['avatar' => $avatarUrl]);
 
         return response()->json([
             'success' => true,
             'message' => 'Avatar updated successfully',
-            'data'    => new UserResource($user->fresh()),
+            'data' => new UserResource($user->fresh()),
         ]);
     }
 }

@@ -20,13 +20,21 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable, HasMedia, HasVerification;
+    use HasApiTokens, HasFactory, HasMedia, HasRoles, HasVerification, Notifiable;
 
     protected $appends = ['image'];
+
     public function getImageAttribute()
     {
+        $avatar = $this->attributes['avatar'] ?? null;
+
+        if (! empty($avatar)) {
+            return filter_var($avatar, FILTER_VALIDATE_URL) ? $avatar : url($avatar);
+        }
+
         return $this->mediaUrl('avatars');
     }
+
     protected function casts(): array
     {
         return [
@@ -34,6 +42,4 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-
-   
 }

@@ -56,7 +56,7 @@ class ResetPasswordApiController extends Controller
             $email = strtolower($request->input('email'));
             $user = $this->userService->findByEmail($email);
 
-            if (!$user) {
+            if (! $user) {
                 return response()->json(['success' => false, 'message' => 'Invalid OTP code'], 400);
             }
 
@@ -88,7 +88,7 @@ class ResetPasswordApiController extends Controller
     public function resetPassword(Request $request): JsonResponse
     {
         $request->validate([
-            'email'      => 'required|email',
+            'email' => 'required|email',
             'secret_key' => 'required|string',
             'password' => 'required|string|min:6|confirmed',
         ]);
@@ -97,7 +97,7 @@ class ResetPasswordApiController extends Controller
             $email = strtolower($request->input('email'));
             $user = $this->userService->findByEmail($email);
 
-            if (!$user) {
+            if (! $user) {
                 return response()->json(['success' => false, 'message' => 'Invalid or expired secret key'], 419);
             }
 
@@ -119,6 +119,7 @@ class ResetPasswordApiController extends Controller
             ], 200);
         } catch (Exception $e) {
             Log::error('Password reset failed.', ['exception' => $e]);
+
             return response()->json(['success' => false, 'message' => 'Unable to reset the password right now.'], 500);
         }
     }
