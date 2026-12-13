@@ -28,10 +28,10 @@ class AdminCustomMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.admin_custom_mail',
+            markdown: 'emails.admin_custom_mail',
             with: [
-                'mailSubject'   => $this->mailSubject,
-                'mailBody'      => $this->mailBody,
+                'mailSubject' => $this->mailSubject,
+                'mailBody' => $this->mailBody,
                 'recipientName' => $this->recipientName,
             ],
         );

@@ -3,15 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\SupportReplyMail;
+use App\Models\Setting;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
-use App\Mail\SupportReplyMail;
 use App\Notifications\NewSupportTicket;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 
 class SupportController extends Controller
 {
@@ -135,21 +136,22 @@ class SupportController extends Controller
 
         $conv->update(['last_message_at' => now()]);
 
-        $siteSettings = \App\Models\Setting::query()->where('key', 'site')->first()?->value ?? [];
+        $siteSettings = Setting::query()->where('key', 'site')->first()?->value ?? [];
         $fromEmail = $siteSettings['support_email'] ?? config('mail.from.address');
         $fromName = $siteSettings['name'] ?? config('mail.from.name');
+        $supportPhone = $siteSettings['support_phone'] ?? null;
 
         try {
             Mail::to($to)->send(
-                (new SupportReplyMail($conv, $msg))
+                (new SupportReplyMail($conv, $msg, $fromName, $fromEmail, $supportPhone))
                     ->from($fromEmail, $fromName)
             );
             $msg->update([
                 'provider' => config('mail.default') ?: 'smtp',
             ]);
         } catch (\Throwable $e) {
-            Log::error("Failed to send support reply email for conversation {$conv->id}: " . $e->getMessage(), [
-                'exception' => $e
+            Log::error("Failed to send support reply email for conversation {$conv->id}: ".$e->getMessage(), [
+                'exception' => $e,
             ]);
         }
 
@@ -178,4 +180,3 @@ class SupportController extends Controller
         ];
     }
 }
-

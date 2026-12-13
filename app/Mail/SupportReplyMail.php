@@ -2,23 +2,29 @@
 
 namespace App\Mail;
 
+use App\Models\SupportConversation;
+use App\Models\SupportMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use App\Models\SupportConversation;
-use App\Models\SupportMessage;
 
 class SupportReplyMail extends Mailable
 {
     use Queueable, SerializesModels;
 
     public SupportConversation $conversation;
+
     public SupportMessage $replyMessage;
 
-    public function __construct(SupportConversation $conversation, SupportMessage $replyMessage)
-    {
+    public function __construct(
+        SupportConversation $conversation,
+        SupportMessage $replyMessage,
+        public string $siteName = 'Hotel Management System',
+        public ?string $supportEmail = null,
+        public ?string $supportPhone = null,
+    ) {
         $this->conversation = $conversation;
         $this->replyMessage = $replyMessage;
     }
@@ -33,7 +39,14 @@ class SupportReplyMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.support_reply',
+            markdown: 'emails.support_reply',
+            with: [
+                'conversation' => $this->conversation,
+                'replyMessage' => $this->replyMessage,
+                'siteName' => $this->siteName,
+                'supportEmail' => $this->supportEmail,
+                'supportPhone' => $this->supportPhone,
+            ],
         );
     }
 

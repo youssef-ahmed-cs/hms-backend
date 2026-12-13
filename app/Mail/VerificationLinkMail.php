@@ -26,20 +26,14 @@ class VerificationLinkMail extends Mailable
 
     public function content(): Content
     {
-        $verifyUrl = url("/api/v1/auth/verification/verify-token?token={$this->token}&purpose={$this->purpose}");
+        $verifyUrl = url('/api/v1/auth/verification/verify-token').'?'.http_build_query([
+            'token' => $this->token,
+            'purpose' => $this->purpose,
+        ]);
 
         return new Content(
-            htmlString: "
-                <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;'>
-                    <h2 style='color: #1e293b; margin-bottom: 8px;'>Grand Luxury Hotel</h2>
-                    <p style='color: #475569; font-size: 15px;'>Hello,</p>
-                    <p style='color: #475569; font-size: 15px;'>Please click the button below to verify your email address:</p>
-                    <div style='text-align: center; margin: 25px 0;'>
-                        <a href='{$verifyUrl}' style='background: #4338ca; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;'>Verify Email Address</a>
-                    </div>
-                    <p style='color: #64748b; font-size: 13px;'>If the button doesn't work, copy and paste this URL into your browser:<br>{$verifyUrl}</p>
-                </div>
-            "
+            markdown: 'emails.verification_link',
+            with: ['verifyUrl' => $verifyUrl],
         );
     }
 

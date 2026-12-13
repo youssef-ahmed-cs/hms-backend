@@ -43,11 +43,11 @@ class BulkNotificationController extends Controller
     {
         $request->validate([
             'target_type' => 'required|in:all,selected',
-            'user_ids'    => 'required_if:target_type,selected|array',
-            'user_ids.*'  => 'exists:users,id',
-            'title'       => 'required|string|max:255',
-            'body'        => 'required|string',
-            'link'        => 'nullable|string|max:255',
+            'user_ids' => 'required_if:target_type,selected|array',
+            'user_ids.*' => 'exists:users,id',
+            'title' => 'required|string|max:255',
+            'body' => 'required|string',
+            'link' => 'nullable|string|max:255',
         ]);
 
         if ($request->target_type === 'all') {
@@ -70,7 +70,7 @@ class BulkNotificationController extends Controller
             );
         }
 
-        return redirect()->back()->with('t-success', 'In-App notification sent successfully to ' . $users->count() . ' user(s).');
+        return redirect()->back()->with('t-success', 'In-App notification sent successfully to '.$users->count().' user(s).');
     }
 
     /**
@@ -78,23 +78,26 @@ class BulkNotificationController extends Controller
      */
     public function sendEmail(Request $request)
     {
-        $messageContent = $request->message ?? $request->custom_message;
+        $messageContent = $request->input('message', $request->input('custom_message'));
 
         $request->validate([
             'recipient_type' => 'required|in:registered,custom',
-            'user_ids'       => 'required_if:recipient_type,registered|array',
-            'user_ids.*'     => 'exists:users,id',
-            'custom_emails'  => 'required_if:recipient_type,custom|string',
-            'subject'        => 'required|string|max:255',
+            'user_ids' => 'required_if:recipient_type,registered|array',
+            'user_ids.*' => 'exists:users,id',
+            'custom_emails' => 'required_if:recipient_type,custom|string',
+            'subject' => 'required|string|max:255',
+            'message' => 'nullable|string',
+            'custom_message' => 'nullable|string',
         ]);
 
         if (empty($messageContent)) {
             return redirect()->back()->with('t-error', 'Email message content cannot be empty.');
         }
 
-        if (strip_tags($messageContent) === $messageContent) {
-            $messageContent = nl2br(e($messageContent));
-        }
+        $messageContent = preg_replace('/<br\s*\/?>/i', "\n", $messageContent);
+        $messageContent = preg_replace('/<li\b[^>]*>/i', '- ', $messageContent);
+        $messageContent = preg_replace('/<\/(p|div|h[1-6]|li|blockquote|pre|ul|ol)>/i', "\n\n", $messageContent);
+        $messageContent = trim(html_entity_decode(strip_tags($messageContent), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
         $sentCount = 0;
 
@@ -115,7 +118,7 @@ class BulkNotificationController extends Controller
                         Mail::to($user->email)->send(new AdminCustomMail($request->subject, $messageContent, $user->name));
                         $sentCount++;
                     } catch (\Throwable $th) {
-                        Log::error('Failed to send email to ' . $user->email . ': ' . $th->getMessage());
+                        Log::error('Failed to send email to '.$user->email.': '.$th->getMessage());
                     }
                 }
             }
@@ -133,12 +136,12 @@ class BulkNotificationController extends Controller
                         Mail::to($email)->send(new AdminCustomMail($request->subject, $messageContent));
                         $sentCount++;
                     } catch (\Throwable $th) {
-                        Log::error('Failed to send email to ' . $email . ': ' . $th->getMessage());
+                        Log::error('Failed to send email to '.$email.': '.$th->getMessage());
                     }
                 }
             }
         }
 
-        return redirect()->back()->with('t-success', 'Email successfully sent to ' . $sentCount . ' recipient(s).');
+        return redirect()->back()->with('t-success', 'Email successfully sent to '.$sentCount.' recipient(s).');
     }
 }
