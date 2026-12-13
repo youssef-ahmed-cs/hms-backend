@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'cache_store' => env('VERIFICATION_CACHE_STORE', 'redis'),
+
     /*
     |--------------------------------------------------------------------------
     | Default Verification Settings

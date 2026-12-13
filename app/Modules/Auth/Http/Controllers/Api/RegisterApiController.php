@@ -21,14 +21,13 @@ class RegisterApiController extends Controller
 {
     public function __construct(
         private readonly UserService $userService
-    ) {
-    }
+    ) {}
 
     public function register(Request $request): JsonResponse
     {
         $request->validate([
-            'name'     => ['required', 'string', 'max:100'],
-            'email'    => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ]);
 
@@ -36,10 +35,10 @@ class RegisterApiController extends Controller
             DB::beginTransaction();
 
             $user = User::create([
-                'name'     => $request->input('name'),
-                'email'    => strtolower($request->input('email')),
+                'name' => $request->input('name'),
+                'email' => strtolower($request->input('email')),
                 'password' => Hash::make($request->input('password')),
-                'role'     => 'guest',
+                'role' => 'guest',
             ]);
 
             // Assign role if Spatie roles are initialized
@@ -66,18 +65,19 @@ class RegisterApiController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Registration successful. Please check your email for verification.',
-                'token'   => $token,
-                'user'    => new UserResource($user),
-                'otp'     => $verification?->code,
+                'token' => $token,
+                'user' => new UserResource($user),
             ], 201);
         } catch (RuntimeException $e) {
             DB::rollBack();
-            Log::error('User registration failed: ' . $e->getMessage());
+            Log::error('User registration failed: '.$e->getMessage());
+
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Exception $e) {
             DB::rollBack();
-            Log::error('User registration failed: ' . $e->getMessage());
-            return response()->json(['success' => false, 'message' => 'Registration failed: ' . $e->getMessage()], 500);
+            Log::error('User registration failed: '.$e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Registration failed: '.$e->getMessage()], 500);
         }
     }
 
@@ -85,12 +85,12 @@ class RegisterApiController extends Controller
     {
         $request->validate([
             'email' => ['required', 'email', 'exists:users,email'],
-            'otp'   => ['required', 'string'],
+            'otp' => ['required', 'string'],
         ]);
 
         try {
             $user = $this->userService->findByEmail($request->input('email'));
-            if (!$user) {
+            if (! $user) {
                 return response()->json(['success' => false, 'message' => 'Invalid email address'], 404);
             }
 
@@ -103,7 +103,7 @@ class RegisterApiController extends Controller
                 purpose: Verification::PURPOSE_EMAIL_VERIFICATION
             );
 
-            if (!$verified) {
+            if (! $verified) {
                 return response()->json(['success' => false, 'message' => 'Invalid OTP code. Please try again.'], 422);
             }
 
@@ -112,13 +112,13 @@ class RegisterApiController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Email verified successfully.',
-                'token'   => $token,
-                'user'    => new UserResource($user),
+                'token' => $token,
+                'user' => new UserResource($user),
             ]);
         } catch (RuntimeException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Verification failed: ' . $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Verification failed: '.$e->getMessage()], 500);
         }
     }
 
@@ -130,7 +130,7 @@ class RegisterApiController extends Controller
 
         try {
             $user = $this->userService->findByEmail($request->input('email'));
-            if (!$user) {
+            if (! $user) {
                 return response()->json(['success' => false, 'message' => 'Invalid email address'], 404);
             }
 
@@ -143,16 +143,15 @@ class RegisterApiController extends Controller
             );
 
             return response()->json([
-                'success'       => true,
-                'message'       => 'A new OTP has been sent to your email.',
-                'otp'           => $verification->code,
-                'expires_at'    => $verification->expires_at?->toIso8601String(),
+                'success' => true,
+                'message' => 'A new OTP has been sent to your email.',
+                'expires_at' => $verification->expires_at?->toIso8601String(),
                 'request_count' => $verification->request_count,
             ]);
         } catch (RuntimeException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Resend OTP failed: ' . $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Resend OTP failed: '.$e->getMessage()], 500);
         }
     }
 }

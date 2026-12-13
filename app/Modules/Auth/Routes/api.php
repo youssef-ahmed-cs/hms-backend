@@ -33,7 +33,7 @@ Route::prefix('auth')->group(function () {
 */
 Route::middleware('auth:sanctum')->prefix('auth')->group(function () {
     Route::get('/me', [UserApiController::class, 'me']);
-    Route::post('/update-profile', [UserApiController::class, 'updateProfile']);
+    Route::patch('/update-profile', [UserApiController::class, 'updateProfile']);
     Route::post('/update-password', [UserApiController::class, 'updatePassword']);
     Route::post('/update-avatar', [UserApiController::class, 'updateAvatar']);
     Route::post('/logout', [AuthController::class, 'logout']);

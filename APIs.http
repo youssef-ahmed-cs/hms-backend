@@ -6,7 +6,7 @@ Authorization: Bearer {{token}}
 ###
 
 ### GET request to example server
-GET http://127.0.0.1:8000/api/v1/audit-logs
+GET https://hms-gtdueegtfzbqdkay.polandcentral-01.azurewebsites.net/api/v1/permissions
 Accept: application/json
 Authorization: Bearer {{token}}
 
@@ -24,5 +24,27 @@ Content-Type: application/json
 }
 
 ###
-POST http://127.0.0.1:8000/api/v1/webhooks/stripe
+POST http://127.0.0.1:8000/api/v1/auth/register
+Accept: application/json
+Content-Type: application/json
 
+{
+    "name": "Youssef Ahmed",
+    "email": "youssef.ahmed.fci@outlook.com",
+    "password": "password123",
+    "password_confirmation": "password123"
+}
+
+###
+POST http://127.0.0.1:8000/api/v1/auth/reset-password
+Accept: application/json
+Content-Type: application/json
+
+{
+    "email": "youssef.ahmed.fci@outlook.com",
+    "secret_key": "kNMn6SqmC8YhgJXvzGNSKf4ohAFuOo1l3U62UEYaYh40nQTATHm62bf3X2aI",
+    "password": "A419386Yy=***",
+    "password_confirmation": "A419386Yy=***"
+}
+
+### kNMn6SqmC8YhgJXvzGNSKf4ohAFuOo1l3U62UEYaYh40nQTATHm62bf3X2aI
