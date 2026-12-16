@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Mail\NewsletterSubscribedMail;
 use App\Mail\OtpMail;
 use App\Mail\SupportReplyMail;
 use App\Mail\VerificationLinkMail;
+use App\Models\NewsletterSubscriber;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Modules\Notification\Mail\AdminCustomMail;
@@ -80,5 +82,24 @@ class MarkdownMailTest extends TestCase
             ->assertSeeInHtml('You can pay using your card.')
             ->assertSeeInHtml('How do I pay my invoice?')
             ->assertSeeInText('support@example.com');
+    }
+
+    public function test_newsletter_subscribed_email_renders_thank_you_message(): void
+    {
+        $subscriber = new NewsletterSubscriber([
+            'email' => 'guest@example.com',
+        ]);
+
+        $mail = new NewsletterSubscribedMail(
+            $subscriber,
+            'Grand Luxury Hotel',
+            'You are receiving updates from Grand Luxury Hotel.'
+        );
+
+        $mail->assertSeeInHtml('Grand Luxury Hotel')
+            ->assertSeeInHtml('Thank you for subscribing!')
+            ->assertSeeInHtml('guest@example.com')
+            ->assertSeeInText('successfully subscribed')
+            ->assertSeeInText('You are receiving updates from Grand Luxury Hotel.');
     }
 }

@@ -15,6 +15,7 @@ use App\Notifications\NewReservation;
 use App\Notifications\NewSupportTicket;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -97,6 +98,7 @@ class NotificationsTest extends TestCase
     public function test_newsletter_subscriber_triggers_notification(): void
     {
         Notification::fake();
+        Mail::fake();
 
         $response = $this->postJson('/api/v1/newsletter/subscribe', [
             'email' => 'newsubscriber@example.com',
@@ -108,6 +110,10 @@ class NotificationsTest extends TestCase
             [$this->user],
             NewNewsletterSubscriber::class
         );
+
+        Mail::assertSent(\App\Mail\NewsletterSubscribedMail::class, function ($mail) {
+            return $mail->hasTo('newsubscriber@example.com');
+        });
     }
 
     public function test_public_support_contact_triggers_notification(): void

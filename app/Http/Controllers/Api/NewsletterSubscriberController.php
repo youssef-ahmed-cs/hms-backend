@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\NewsletterSubscribedMail;
 use App\Models\NewsletterSubscriber;
+use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\NewNewsletterSubscriber;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
 
 class NewsletterSubscriberController extends Controller
 {
@@ -46,6 +50,25 @@ class NewsletterSubscriberController extends Controller
 
         $admins = User::whereIn('role', ['admin', 'help_desk'])->get();
         Notification::send($admins, new NewNewsletterSubscriber($subscriber));
+
+        $siteSettings = Setting::query()->where('key', 'site')->first()?->value ?? [];
+        $siteName = $siteSettings['name'] ?? config('app.name', 'Grand Luxury Hotel');
+        $footerText = $siteSettings['newsletter_footer_text'] ?? null;
+        $replyToEmail = $siteSettings['newsletter_reply_to_email'] ?? $siteSettings['support_email'] ?? null;
+
+        try {
+            $mailable = new NewsletterSubscribedMail($subscriber, $siteName, $footerText);
+
+            if ($replyToEmail && $replyToEmail !== config('mail.from.address')) {
+                $mailable->replyTo($replyToEmail, $siteName);
+            }
+
+            Mail::to($subscriber->email)->send($mailable);
+        } catch (\Throwable $e) {
+            Log::error("Failed to send newsletter confirmation email to {$subscriber->email}: ".$e->getMessage(), [
+                'exception' => $e,
+            ]);
+        }
 
         return [
             'data' => [

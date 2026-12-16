@@ -137,16 +137,25 @@ class SupportController extends Controller
         $conv->update(['last_message_at' => now()]);
 
         $siteSettings = Setting::query()->where('key', 'site')->first()?->value ?? [];
-        $fromEmail = $siteSettings['support_email'] ?? config('mail.from.address');
+        $senderEmail = config('mail.from.address') ?: ($siteSettings['support_email'] ?? null);
         $fromName = $siteSettings['name'] ?? config('mail.from.name');
+        $supportEmail = $siteSettings['support_email'] ?? $senderEmail;
         $supportPhone = $siteSettings['support_phone'] ?? null;
 
         try {
-            Mail::to($to)->send(
-                (new SupportReplyMail($conv, $msg, $fromName, $fromEmail, $supportPhone))
-                    ->from($fromEmail, $fromName)
-            );
+            $mailable = new SupportReplyMail($conv, $msg, $fromName, $supportEmail, $supportPhone);
+
+            if ($senderEmail) {
+                $mailable->from($senderEmail, $fromName);
+            }
+
+            if ($supportEmail && $supportEmail !== $senderEmail) {
+                $mailable->replyTo($supportEmail, $fromName);
+            }
+
+            Mail::to($to)->send($mailable);
             $msg->update([
+                'from_email' => $senderEmail,
                 'provider' => config('mail.default') ?: 'smtp',
             ]);
         } catch (\Throwable $e) {
