@@ -77,12 +77,16 @@ Route::prefix('v1')->group(function () {
 
         // Rooms
         Route::get('rooms', [RoomController::class, 'index']);
+        Route::get('rooms/{room}/images', [RoomController::class, 'images']);
         Route::patch('rooms/{room}/status', [RoomController::class, 'updateStatus']);
         Route::middleware('role:admin,manager')->group(function () {
             Route::post('rooms', [RoomController::class, 'store']);
             Route::get('rooms/{room}', [RoomController::class, 'show']);
             Route::put('rooms/{room}', [RoomController::class, 'update']);
             Route::delete('rooms/{room}', [RoomController::class, 'destroy']);
+            Route::post('rooms/{room}/images', [RoomController::class, 'uploadImages']);
+            Route::patch('rooms/{room}/images/{media}/primary', [RoomController::class, 'setPrimaryImage']);
+            Route::delete('rooms/{room}/images/{media}', [RoomController::class, 'deleteImage']);
         });
 
         // Room Types

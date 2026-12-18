@@ -55,7 +55,7 @@ class Media extends Model
     protected static function booted()
     {
         static::deleting(function (Media $media) {
-            if ($media->path) {
+            if ($media->path && ! filter_var($media->path, FILTER_VALIDATE_URL)) {
                 try {
                     $disk = $media->disk ?? config('filesystems.default', 'public');
                     // Remove any legacy 'storage/' prefix if present

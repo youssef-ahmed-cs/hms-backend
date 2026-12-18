@@ -16,6 +16,12 @@ class RoomResource extends JsonResource
             'status' => $this->status->value,
             'notes' => $this->notes,
             'room_type' => new RoomTypeResource($this->whenLoaded('roomType')),
+            'primary_image' => $this->whenLoaded('media', function () {
+                $primary = $this->media->firstWhere('is_primary', true) ?? $this->media->first();
+
+                return $primary?->url ?? $primary?->full_url;
+            }),
+            'images' => $this->whenLoaded('media', fn () => RoomImageResource::collection($this->media)),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

@@ -14,12 +14,12 @@ class RoomRepository implements RoomRepositoryInterface
 {
     public function findById(int $id): ?Room
     {
-        return Room::query()->with('roomType')->find($id);
+        return Room::query()->with(['roomType', 'media'])->find($id);
     }
 
     public function findByIdOrFail(int $id): Room
     {
-        return Room::query()->with('roomType')->findOrFail($id);
+        return Room::query()->with(['roomType', 'media'])->findOrFail($id);
     }
 
     public function updateStatus(int $roomId, RoomStatus $status): Room
@@ -27,7 +27,7 @@ class RoomRepository implements RoomRepositoryInterface
         $room = $this->findByIdOrFail($roomId);
         $room->update(['status' => $status]);
 
-        return $room->fresh(['roomType']);
+        return $room->fresh(['roomType', 'media']);
     }
 
     public function findAvailableForDateRange(
@@ -47,7 +47,7 @@ class RoomRepository implements RoomRepositoryInterface
             ->pluck('room_id');
 
         return Room::query()
-            ->with('roomType')
+            ->with(['roomType', 'media'])
             ->where('status', '!=', RoomStatus::Maintenance)
             ->when($roomTypeId, fn ($q) => $q->where('room_type_id', $roomTypeId))
             ->whereNotIn('id', $conflictingRoomIds)
@@ -65,7 +65,7 @@ class RoomRepository implements RoomRepositoryInterface
         $room = $this->findByIdOrFail($id);
         $room->update($attributes);
 
-        return $room->fresh(['roomType']);
+        return $room->fresh(['roomType', 'media']);
     }
 
     public function delete(int $id): bool

@@ -22,7 +22,7 @@ Welcome to the QA Testing Guide for the Hotel Management System (HMS) API. This 
   ```http
   Authorization: Bearer <token>
   ```
-- **File upload endpoints** (`POST /auth/update-avatar` and `PUT /users/{user}` when uploading an image): send `multipart/form-data` instead of `application/json`, while keeping `Accept: application/json` and `Authorization: Bearer <token>`.
+- **File upload endpoints** (`POST /auth/update-avatar`, `POST /rooms/{room}/images`, and `PUT /users/{user}` when uploading an image): send `multipart/form-data` instead of `application/json`, while keeping `Accept: application/json` and `Authorization: Bearer <token>`.
 
 ---
 
@@ -66,8 +66,9 @@ Use these pre-seeded accounts to test different permission levels:
   - `/users*`, `/roles`, `/permissions`, `/settings/site`, `/audit-logs`
 - **Admin & Manager endpoints (`403 Forbidden` for Receptionist, Front Desk, Help Desk):**
   - `POST /rooms`, `GET /rooms/{room}`, `PUT /rooms/{room}`, `DELETE /rooms/{room}`
+  - `POST /rooms/{room}/images`, `PATCH /rooms/{room}/images/{media}/primary`, `DELETE /rooms/{room}/images/{media}`
   - `POST /room-types`, `GET /room-types/{room_type}`, `PUT /room-types/{room_type}`, `DELETE /room-types/{room_type}`
-  - *(Note: `GET /rooms`, `PATCH /rooms/{room}/status`, and `GET /room-types` are open to all logged-in staff roles.)*
+  - *(Note: `GET /rooms`, `GET /rooms/{room}/images`, `PATCH /rooms/{room}/status`, and `GET /room-types` are open to all logged-in staff roles.)*
 - **Admin & Help Desk endpoints (`403 Forbidden` for Manager, Receptionist, Front Desk):**
   - `/support/conversations*`, `GET /newsletter/subscribers`
 
@@ -84,6 +85,17 @@ Before testing, keep these core state transitions and rules in mind:
 - When a guest checks in: room automatically changes to `occupied`.
 - When a guest checks out: room automatically returns to `available`.
 - Rooms in `maintenance` status are excluded from availability search and cannot be booked.
+
+### Room Images & Media Rules
+- Each room supports **one or more images**, stored on **Hack Club CDN** (`https://cdn.hackclub.com/...`) and tracked in the `media` table.
+- **Supported formats & size:** `jpeg`, `png`, `jpg`, `webp`, up to **5 MB** (`5120` KB) per image.
+- **Accepted upload fields:** send files as `multipart/form-data` using `images[]` (multiple files), `images` (single file), or `image` (single file), plus optional `is_primary` (`1`/`0` or `true`/`false`).
+- **Primary image behavior:**
+  - If a room has no images yet, the first uploaded image automatically becomes `is_primary: true`.
+  - Passing `is_primary=1` on upload switches the room's primary image to the first image in that upload batch.
+  - Deleting the current primary image automatically promotes the next remaining image (ordered by `sort_order`) to primary.
+- **Atomic uploads:** All files in a request are uploaded to Hack Club CDN before saving database records; if a CDN upload fails (`502`), no partial records are stored.
+- Room payloads from `GET /rooms`, `GET /rooms/{room}`, `GET /availability`, and `GET /public/availability` include `primary_image` and `images`.
 
 ### Reservation Statuses & Booking Rules
 - Values: `pending`, `confirmed`, `cancelled`, `completed`
@@ -128,6 +140,7 @@ Before testing, keep these core state transitions and rules in mind:
 | `409 Conflict` | State conflict | Trying to verify an email that is already verified |
 | `419` | Expired/invalid reset token | Invalid or expired `secret_key` on `/auth/reset-password` |
 | `422 Unprocessable Entity` | Validation or business rule error | Missing/invalid fields, duplicate email, or domain errors (`room_not_available`, `reservation_conflict`, `invalid_stay_state`) |
+| `502 Bad Gateway` | Upstream CDN upload failed | Missing `HACKCLUB_CDN_API_KEY` or Hack Club CDN failure on `/auth/update-avatar` or `/rooms/{room}/images` |
 
 Example domain error response (`422`):
 ```json
@@ -186,12 +199,16 @@ All endpoint paths below are relative to `https://hms-gtdueegtfzbqdkay.polandcen
 
 | Method | Endpoint | Access | Parameters / Body | Expected Behavior |
 |---|---|---|---|---|
-| `GET` | `/rooms` | Auth | Query: `status` (`available`, `reserved`, `occupied`, `maintenance`), `per_page` (1 to 100, default 10) | Returns paginated rooms list |
+| `GET` | `/rooms` | Auth | Query: `status` (`available`, `reserved`, `occupied`, `maintenance`), `per_page` (1 to 100, default 10) | Returns paginated rooms list including `primary_image` and `images` |
+| `GET` | `/rooms/{room}/images` | Auth | None | Lists all CDN images attached to the room ordered by `sort_order` |
 | `PATCH` | `/rooms/{room}/status` | Auth | `status` (`available`, `reserved`, `occupied`, `maintenance`) | Updates the room's operational status |
 | `POST` | `/rooms` | Admin, Manager | `room_type_id`, `number` (unique string), `status`, optional `floor` (>= 0), `notes` | Creates a new room |
-| `GET` | `/rooms/{room}` | Admin, Manager | None | Returns single room details |
+| `GET` | `/rooms/{room}` | Admin, Manager | None | Returns single room details including `primary_image` and `images` |
 | `PUT` | `/rooms/{room}` | Admin, Manager | Optional: `room_type_id`, `number`, `floor`, `status`, `notes` | Updates room details |
 | `DELETE` | `/rooms/{room}` | Admin, Manager | None | Deletes room |
+| `POST` | `/rooms/{room}/images` | Admin, Manager | Multipart files: `images[]` (1+ files) or `image`/`images` (single file), `jpeg,png,jpg,webp`, max 5 MB each; optional `is_primary` boolean | Uploads image(s) to Hack Club CDN and returns updated room (`201`, or `502` on CDN error) |
+| `PATCH` | `/rooms/{room}/images/{media}/primary` | Admin, Manager | None | Marks the specified room image (`{media}`) as `primary_image` (`200`) |
+| `DELETE` | `/rooms/{room}/images/{media}` | Admin, Manager | None | Removes the image from the room and promotes next image if it was primary (`200`) |
 | `GET` | `/room-types` | Auth | None | Lists all room types with `rooms_count` |
 | `POST` | `/room-types` | Admin, Manager | `name`, `base_rate` (>= 0), `capacity` (>= 1), optional `description` | Creates a new room type |
 | `GET` | `/room-types/{room_type}` | Admin, Manager | None | Returns single room type details |
@@ -467,6 +484,83 @@ curl -s -X POST https://hms-gtdueegtfzbqdkay.polandcentral-01.azurewebsites.net/
 
 ---
 
+### Scenario 6: Room Images Upload (Hack Club CDN), Primary Switching & Deletion
+Use an **Admin** or **Manager** Bearer token (`HACKCLUB_CDN_API_KEY` must be configured on the server).
+
+```bash
+# 1. Upload multiple images to Room #1 (multipart/form-data)
+curl -s -X POST https://hms-gtdueegtfzbqdkay.polandcentral-01.azurewebsites.net/api/v1/rooms/1/images \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <ADMIN_OR_MANAGER_TOKEN>" \
+  -F "images[]=@/path/to/room-front.jpg" \
+  -F "images[]=@/path/to/room-bath.png" \
+  -F "is_primary=1"
+
+# 2. Append a single additional image to Room #1
+curl -s -X POST https://hms-gtdueegtfzbqdkay.polandcentral-01.azurewebsites.net/api/v1/rooms/1/images \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <ADMIN_OR_MANAGER_TOKEN>" \
+  -F "image=@/path/to/room-balcony.webp"
+
+# 3. List all images for Room #1 (open to any authenticated staff user)
+curl -s https://hms-gtdueegtfzbqdkay.polandcentral-01.azurewebsites.net/api/v1/rooms/1/images \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <TOKEN>"
+
+# 4. Switch primary image to another uploaded image ID (replace <MEDIA_ID>)
+curl -s -X PATCH https://hms-gtdueegtfzbqdkay.polandcentral-01.azurewebsites.net/api/v1/rooms/1/images/<MEDIA_ID>/primary \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <ADMIN_OR_MANAGER_TOKEN>"
+
+# 5. Delete an image from Room #1 (replace <MEDIA_ID>)
+curl -s -X DELETE https://hms-gtdueegtfzbqdkay.polandcentral-01.azurewebsites.net/api/v1/rooms/1/images/<MEDIA_ID> \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <ADMIN_OR_MANAGER_TOKEN>"
+```
+**Expected upload response (`201 Created`):**
+```json
+{
+  "success": true,
+  "message": "Room images uploaded successfully.",
+  "data": {
+    "id": 1,
+    "number": "101",
+    "floor": 1,
+    "status": "available",
+    "notes": null,
+    "primary_image": "https://cdn.hackclub.com/.../room-front.jpg",
+    "images": [
+      {
+        "id": 12,
+        "url": "https://cdn.hackclub.com/.../room-front.jpg",
+        "original_name": "room-front.jpg",
+        "mime_type": "image/jpeg",
+        "size": 145230,
+        "sort_order": 1,
+        "is_primary": true
+      },
+      {
+        "id": 13,
+        "url": "https://cdn.hackclub.com/.../room-bath.png",
+        "original_name": "room-bath.png",
+        "mime_type": "image/png",
+        "size": 210450,
+        "sort_order": 2,
+        "is_primary": false
+      }
+    ]
+  }
+}
+```
+**What to verify:**
+- All uploaded `url` values start with `https://cdn.hackclub.com/`.
+- `GET /rooms`, `GET /rooms/1`, and `GET /public/availability` include `primary_image` and `images` for Room #1.
+- Calling `POST /rooms/1/images`, `PATCH /rooms/1/images/{media}/primary`, or `DELETE /rooms/1/images/{media}` with a Receptionist/Front Desk token returns `403 Forbidden`.
+- Uploading a non-image file (e.g., `.txt` or `.pdf`) or a file larger than 5 MB returns `422 Unprocessable Entity`.
+- Deleting the active `primary_image` automatically promotes the next remaining image to `is_primary: true`.
+
+---
+
 ## 8. Pre-Seeded Reference Data
 
 If you are testing on a freshly seeded database, these records exist out of the box:
@@ -502,6 +596,7 @@ Keep these expected behaviors in mind during QA so you do not misclassify them o
 3. **Seeded emails use `@example.com`:** Pre-seeded guests and support tickets use `@example.com` addresses. Always create a new ticket, user, or newsletter entry with a real email inbox when verifying email delivery.
 4. **Users created via `POST /api/v1/users`:** Newly created users via the admin user-creation endpoint may receive `403 Forbidden` on role-restricted endpoints (`admin`, `manager`, `help_desk`) unless their account's primary role field matches.
 5. **Online payment initiation (`POST /payments/{invoice}/initiate`):** Requires valid Stripe or PayPal sandbox credentials configured on the server; otherwise, initiating an online payment will fail.
+6. **Avatar & Room Image Uploads (`POST /auth/update-avatar`, `POST /rooms/{room}/images`):** Require `HACKCLUB_CDN_API_KEY` configured on the server; if missing or Hack Club CDN is unreachable, uploads return `502 Bad Gateway` and no database records are created.
 
 ---
 
@@ -514,6 +609,7 @@ Keep these expected behaviors in mind during QA so you do not misclassify them o
 - [ ] Public room types, availability search, and public reservation work
 - [ ] Overlap booking fails (`422`), maintenance room fails (`422`), adjacent dates succeed (`201`)
 - [ ] Manager/Admin can create, update, and delete rooms and room types
+- [ ] Manager/Admin can upload one or more room images to Hack Club CDN, switch `primary_image`, and delete images (`403` for non-admin/manager roles)
 - [ ] Check-in creates stay + draft invoice; adding service charges recalculates 10% tax accurately
 - [ ] Partial payment and full payment update invoice balance and mark invoice `paid`
 - [ ] Check-out completes reservation, frees room to `available`, and issues draft invoice
